@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>台積電 (2330) 動態 K 線圖｜互動分析站</title>
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --panel: #1a2332;
+      --border: #2d3a4f;
+      --text: #e7ecf3;
+      --muted: #8b9bb4;
+      --accent: #3b82f6;
+      --up: #ef4444;
+      --down: #10b981;
+      --ma5: #f59e0b;
+      --ma20: #38bdf8;
+      --ma60: #a78bfa;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    header {
+      background: linear-gradient(135deg, #1e3a5f 0%, #0f1419 100%);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 16px;
+      justify-content: space-between;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 1.35rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+    .brand p {
+      margin: 4px 0 0;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .quote-box {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px 20px;
+      align-items: baseline;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 16px;
+    }
+    .quote-price {
+      font-size: 1.75rem;
+      font-weight: 700;
+    }
+    .quote-price.up { color: var(--up); }
+    .quote-price.down { color: var(--down); }
+    .quote-meta { font-size: 0.85rem; color: var(--muted); }
+    .quote-meta b { color: var(--text); font-weight: 600; }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 14px 24px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      align-items: center;
+    }
+    .toolbar label {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-right: 4px;
+    }
+    .btn-group {
+      display: inline-flex;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .btn-group button {
+      background: transparent;
+      border: none;
+      color: var(--text);
+      padding: 8px 14px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      border-right: 1px solid var(--border);
+      transition: background 0.15s;
+    }
+    .btn-group button:last-child { border-right: none; }
+    .btn-group button:hover { background: #243044; }
+    .btn-group button.active {
+      background: var(--accent);
+      color: #fff;
+      font-weight: 600;
+    }
+    .toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      background: #243044;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      cursor: pointer;
+      user-select: none;
+      border: 1px solid var(--border);
+    }
+    .toggle input { accent-color: var(--accent); cursor: pointer; }
+    .toggle .dot {
+      width: 10px; height: 10px; border-radius: 50%;
+      display: inline-block;
+    }
+
+    main {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 0;
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 0 0 32px;
+    }
+    #chart {
+      width: 100%;
+      height: 560px;
+      background: var(--bg);
+    }
+    .panel {
+      margin: 16px 24px 0;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .panel-header {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .panel-header h2 {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 600;
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 12px;
+      padding: 16px;
+    }
+    .stat-card {
+      background: #121a26;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+    }
+    .stat-card .label { font-size: 0.75rem; color: var(--muted); margin-bottom: 4px; }
+    .stat-card .value { font-size: 1.15rem; font-weight: 700; }
+
+    .table-wrap {
+      max-height: 360px;
+      overflow: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+    }
+    th, td {
+      padding: 8px 12px;
+      text-align: right;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    th {
+      position: sticky;
+      top: 0;
+      background: #1e2a3d;
+      color: var(--muted);
+      font-weight: 600;
+      text-align: right;
+      z-index: 1;
+    }
+    th:first-child, td:first-child { text-align: left; }
+    tr:hover td { background: #1e2a3d; }
+    .up-text { color: var(--up); }
+    .down-text { color: var(--down); }
+
+    footer {
+      text-align: center;
+      padding: 20px;
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+    @media (max-width: 640px) {
+      #chart { height: 420px; }
+      header { padding: 12px 16px; }
+      .toolbar { padding: 10px 16px; }
+      .panel { margin: 12px 12px 0; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>台積電 (2330) 動態 K 線分析站</h1>
+      <p>資料來源：臺灣證券交易所公開資訊　｜　可自由切換區間、均線與檢視明細</p>
+    </div>
+    <div class="quote-box" id="quoteBox">
+      <div>
+        <span class="quote-price" id="qPrice">—</span>
+        <span id="qChange" class="quote-meta"></span>
+      </div>
+      <div class="quote-meta">
+        開 <b id="qOpen">—</b>　高 <b id="qHigh">—</b>　低 <b id="qLow">—</b><br />
+        量 <b id="qVol">—</b> 張　日期 <b id="qDate">—</b>
+      </div>
+    </div>
+  </header>
+
+  <div class="toolbar">
+    <div>
+      <label>時間區間</label>
+      <div class="btn-group" id="periodGroup">
+        <button data-period="1m" class="active">1 個月</button>
+        <button data-period="3m">3 個月</button>
+        <button data-period="6m">6 個月</button>
+        <button data-period="all">全部</button>
+      </div>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <label class="toggle"><input type="checkbox" id="chkMA5" checked /> <span class="dot" style="background:var(--ma5)"></span> MA5</label>
+      <label class="toggle"><input type="checkbox" id="chkMA20" checked /> <span class="dot" style="background:var(--ma20)"></span> MA20</label>
+      <label class="toggle"><input type="checkbox" id="chkMA60" checked /> <span class="dot" style="background:var(--ma60)"></span> MA60</label>
+      <label class="toggle"><input type="checkbox" id="chkVol" checked /> 成交量</label>
+    </div>
+  </div>
+
+  <main>
+    <div id="chart"></div>
+
+    <div class="panel">
+      <div class="panel-header">
+        <h2>區間統計（依目前選擇的時間範圍）</h2>
+      </div>
+      <div class="stats" id="stats"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header">
+        <h2>每日明細（由新到舊）</h2>
+        <span class="quote-meta" id="rowCount"></span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>日期</th>
+              <th>開盤</th>
+              <th>最高</th>
+              <th>最低</th>
+              <th>收盤</th>
+              <th>漲跌</th>
+              <th>成交量(張)</th>
+              <th>MA5</th>
+              <th>MA20</th>
+              <th>MA60</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    僅供學習與個人研究使用，不構成投資建議。資料來自臺灣證券交易所 (TWSE) 公開 API。
+  </footer>
+
+  <script>
+    // ===== 嵌入資料（由 Python 產生） =====
+    const RAW = [{"d": "2026-05-25", "o": 2275.0, "h": 2310.0, "l": 2275.0, "c": 2310.0, "v": 28251, "ma5": 2237.0, "ma20": 2252.81, "ma60": 2252.81}, {"d": "2026-05-26", "o": 2320.0, "h": 2325.0, "l": 2270.0, "c": 2270.0, "v": 32781, "ma5": 2250.0, "ma20": 2253.82, "ma60": 2253.82}, {"d": "2026-05-27", "o": 2310.0, "h": 2330.0, "l": 2290.0, "c": 2300.0, "v": 40272, "ma5": 2273.0, "ma20": 2256.39, "ma60": 2256.39}, {"d": "2026-05-28", "o": 2350.0, "h": 2360.0, "l": 2270.0, "c": 2295.0, "v": 42313, "ma5": 2286.0, "ma20": 2258.42, "ma60": 2258.42}, {"d": "2026-05-29", "o": 2340.0, "h": 2375.0, "l": 2330.0, "c": 2355.0, "v": 104784, "ma5": 2306.0, "ma20": 2263.25, "ma60": 2263.25}, {"d": "2026-06-01", "o": 2355.0, "h": 2415.0, "l": 2350.0, "c": 2355.0, "v": 60943, "ma5": 2315.0, "ma20": 2267.25, "ma60": 2267.62}, {"d": "2026-06-02", "o": 2390.0, "h": 2400.0, "l": 2360.0, "c": 2380.0, "v": 41533, "ma5": 2337.0, "ma20": 2273.75, "ma60": 2272.73}, {"d": "2026-06-03", "o": 2425.0, "h": 2440.0, "l": 2410.0, "c": 2425.0, "v": 29220, "ma5": 2362.0, "ma20": 2282.5, "ma60": 2279.35}, {"d": "2026-06-04", "o": 2385.0, "h": 2415.0, "l": 2385.0, "c": 2385.0, "v": 32543, "ma5": 2380.0, "ma20": 2286.25, "ma60": 2283.75}, {"d": "2026-06-05", "o": 2395.0, "h": 2405.0, "l": 2350.0, "c": 2365.0, "v": 43404, "ma5": 2382.0, "ma20": 2290.0, "ma60": 2287.0}, {"d": "2026-06-08", "o": 2230.0, "h": 2320.0, "l": 2230.0, "c": 2295.0, "v": 52274, "ma5": 2370.0, "ma20": 2293.0, "ma60": 2287.31}, {"d": "2026-06-09", "o": 2305.0, "h": 2320.0, "l": 2295.0, "c": 2305.0, "v": 38848, "ma5": 2355.0, "ma20": 2295.5, "ma60": 2287.96}, {"d": "2026-06-10", "o": 2285.0, "h": 2300.0, "l": 2255.0, "c": 2255.0, "v": 54194, "ma5": 2321.0, "ma20": 2297.25, "ma60": 2286.79}, {"d": "2026-06-11", "o": 2240.0, "h": 2260.0, "l": 2210.0, "c": 2250.0, "v": 46418, "ma5": 2294.0, "ma20": 2296.25, "ma60": 2285.52}, {"d": "2026-06-12", "o": 2325.0, "h": 2325.0, "l": 2290.0, "c": 2310.0, "v": 26307, "ma5": 2283.0, "ma20": 2298.5, "ma60": 2286.33}, {"d": "2026-06-15", "o": 2360.0, "h": 2375.0, "l": 2345.0, "c": 2375.0, "v": 30229, "ma5": 2299.0, "ma20": 2305.25, "ma60": 2289.19}, {"d": "2026-06-16", "o": 2375.0, "h": 2400.0, "l": 2350.0, "c": 2400.0, "v": 37146, "ma5": 2318.0, "ma20": 2315.0, "ma60": 2292.66}, {"d": "2026-06-17", "o": 2355.0, "h": 2385.0, "l": 2350.0, "c": 2385.0, "v": 30059, "ma5": 2344.0, "ma20": 2325.0, "ma60": 2295.45}, {"d": "2026-06-18", "o": 2395.0, "h": 2415.0, "l": 2385.0, "c": 2410.0, "v": 49983, "ma5": 2376.0, "ma20": 2334.0, "ma60": 2298.82}, {"d": "2026-06-22", "o": 2455.0, "h": 2510.0, "l": 2455.0, "c": 2510.0, "v": 45208, "ma5": 2416.0, "ma20": 2346.75, "ma60": 2304.86}, {"d": "2026-06-23", "o": 2510.0, "h": 2535.0, "l": 2490.0, "c": 2490.0, "v": 39538, "ma5": 2439.0, "ma20": 2355.75, "ma60": 2310.0}, {"d": "2026-06-24", "o": 2435.0, "h": 2445.0, "l": 2390.0, "c": 2390.0, "v": 67304, "ma5": 2437.0, "ma20": 2361.75, "ma60": 2312.16}, {"d": "2026-06-25", "o": 2410.0, "h": 2420.0, "l": 2390.0, "c": 2390.0, "v": 41100, "ma5": 2438.0, "ma20": 2366.25, "ma60": 2314.21}, {"d": "2026-06-26", "o": 2360.0, "h": 2370.0, "l": 2325.0, "c": 2340.0, "v": 53800, "ma5": 2424.0, "ma20": 2368.5, "ma60": 2314.87}, {"d": "2026-06-29", "o": 2330.0, "h": 2395.0, "l": 2330.0, "c": 2370.0, "v": 38134, "ma5": 2396.0, "ma20": 2369.25, "ma60": 2316.25}, {"d": "2026-06-30", "o": 2440.0, "h": 2475.0, "l": 2410.0, "c": 2410.0, "v": 49540, "ma5": 2380.0, "ma20": 2372.0, "ma60": 2318.54}, {"d": "2026-07-01", "o": 2495.0, "h": 2505.0, "l": 2475.0, "c": 2505.0, "v": 37544, "ma5": 2403.0, "ma20": 2378.25, "ma60": 2322.98}, {"d": "2026-07-02", "o": 2450.0, "h": 2480.0, "l": 2445.0, "c": 2465.0, "v": 35919, "ma5": 2418.0, "ma20": 2380.25, "ma60": 2326.28}, {"d": "2026-07-03", "o": 2415.0, "h": 2465.0, "l": 2415.0, "c": 2445.0, "v": 32906, "ma5": 2439.0, "ma20": 2383.25, "ma60": 2328.98}, {"d": "2026-07-06", "o": 2465.0, "h": 2500.0, "l": 2455.0, "c": 2460.0, "v": 21042, "ma5": 2457.0, "ma20": 2388.0, "ma60": 2331.89}, {"d": "2026-07-07", "o": 2480.0, "h": 2500.0, "l": 2440.0, "c": 2440.0, "v": 31401, "ma5": 2463.0, "ma20": 2395.25, "ma60": 2334.24}, {"d": "2026-07-08", "o": 2445.0, "h": 2465.0, "l": 2420.0, "c": 2465.0, "v": 25520, "ma5": 2455.0, "ma20": 2403.25, "ma60": 2337.02}, {"d": "2026-07-09", "o": 2450.0, "h": 2460.0, "l": 2415.0, "c": 2415.0, "v": 34681, "ma5": 2445.0, "ma20": 2411.25, "ma60": 2338.65}, {"d": "2026-07-13", "o": 2460.0, "h": 2480.0, "l": 2440.0, "c": 2440.0, "v": 35310, "ma5": 2444.0, "ma20": 2420.75, "ma60": 2340.71}, {"d": "2026-07-14", "o": 2410.0, "h": 2430.0, "l": 2390.0, "c": 2420.0, "v": 42857, "ma5": 2436.0, "ma20": 2426.25, "ma60": 2342.3}, {"d": "2026-07-15", "o": 2425.0, "h": 2460.0, "l": 2415.0, "c": 2440.0, "v": 33666, "ma5": 2436.0, "ma20": 2429.5, "ma60": 2344.22}, {"d": "2026-07-16", "o": 2430.0, "h": 2470.0, "l": 2420.0, "c": 2470.0, "v": 30539, "ma5": 2437.0, "ma20": 2433.0, "ma60": 2346.63}, {"d": "2026-07-17", "o": 2375.0, "h": 2395.0, "l": 2290.0, "c": 2290.0, "v": 97363, "ma5": 2412.0, "ma20": 2428.25, "ma60": 2345.57}, {"d": "2026-07-20", "o": 2300.0, "h": 2345.0, "l": 2300.0, "c": 2320.0, "v": 55790, "ma5": 2388.0, "ma20": 2423.75, "ma60": 2345.09}, {"d": "2026-07-21", "o": 2350.0, "h": 2410.0, "l": 2345.0, "c": 2410.0, "v": 31606, "ma5": 2386.0, "ma20": 2418.75, "ma60": 2346.27}, {"d": "2026-07-22", "o": 2440.0, "h": 2445.0, "l": 2385.0, "c": 2400.0, "v": 31653, "ma5": 2378.0, "ma20": 2414.25, "ma60": 2347.23}, {"d": "2026-07-23", "o": 2385.0, "h": 2405.0, "l": 2370.0, "c": 2405.0, "v": 28001, "ma5": 2365.0, "ma20": 2415.0, "ma60": 2348.25}, {"d": "2026-07-24", "o": 2355.0, "h": 2365.0, "l": 2345.0, "c": 2350.0, "v": 24811, "ma5": 2377.0, "ma20": 2413.0, "ma60": 2348.28}, {"d": "2026-07-27", "o": 2330.0, "h": 2365.0, "l": 2330.0, "c": 2350.0, "v": 28939, "ma5": 2383.0, "ma20": 2413.5, "ma60": 2348.31}, {"d": "2026-07-28", "o": 2270.0, "h": 2305.0, "l": 2270.0, "c": 2280.0, "v": 45333, "ma5": 2357.0, "ma20": 2409.0, "ma60": 2347.17}, {"d": "2026-07-29", "o": 2260.0, "h": 2280.0, "l": 2180.0, "c": 2200.0, "v": 68140, "ma5": 2317.0, "ma20": 2398.5, "ma60": 2345.92}, {"d": "2026-07-30", "o": 2205.0, "h": 2260.0, "l": 2190.0, "c": 2205.0, "v": 51372, "ma5": 2277.0, "ma20": 2383.5, "ma60": 2345.17}, {"d": "2026-07-31", "o": 2350.0, "h": 2425.0, "l": 2345.0, "c": 2425.0, "v": 69478, "ma5": 2292.0, "ma20": 2381.5, "ma60": 2348.08}, {"d": "2026-08-03", "o": 2390.0, "h": 2395.0, "l": 2365.0, "c": 2370.0, "v": 35210, "ma5": 2296.0, "ma20": 2377.75, "ma60": 2349.08}, {"d": "2026-08-04", "o": 2335.0, "h": 2360.0, "l": 2310.0, "c": 2320.0, "v": 41021, "ma5": 2304.0, "ma20": 2370.75, "ma60": 2349.58}, {"d": "2026-08-05", "o": 2385.0, "h": 2415.0, "l": 2370.0, "c": 2405.0, "v": 36782, "ma5": 2345.0, "ma20": 2369.0, "ma60": 2352.42}, {"d": "2026-08-06", "o": 2395.0, "h": 2395.0, "l": 2360.0, "c": 2365.0, "v": 25537, "ma5": 2377.0, "ma20": 2364.0, "ma60": 2354.25}, {"d": "2026-08-07", "o": 2390.0, "h": 2395.0, "l": 2355.0, "c": 2370.0, "v": 24414, "ma5": 2366.0, "ma20": 2361.75, "ma60": 2356.75}, {"d": "2026-08-10", "o": 2390.0, "h": 2410.0, "l": 2380.0, "c": 2380.0, "v": 21498, "ma5": 2368.0, "ma20": 2358.75, "ma60": 2358.58}, {"d": "2026-08-11", "o": 2390.0, "h": 2405.0, "l": 2375.0, "c": 2395.0, "v": 18248, "ma5": 2383.0, "ma20": 2357.5, "ma60": 2360.75}, {"d": "2026-08-12", "o": 2405.0, "h": 2415.0, "l": 2390.0, "c": 2415.0, "v": 19448, "ma5": 2385.0, "ma20": 2356.25, "ma60": 2363.67}, {"d": "2026-08-13", "o": 2440.0, "h": 2445.0, "l": 2425.0, "c": 2435.0, "v": 26233, "ma5": 2399.0, "ma20": 2354.5, "ma60": 2367.5}, {"d": "2026-08-14", "o": 2435.0, "h": 2440.0, "l": 2395.0, "c": 2395.0, "v": 21163, "ma5": 2404.0, "ma20": 2359.75, "ma60": 2371.0}, {"d": "2026-08-17", "o": 2410.0, "h": 2420.0, "l": 2390.0, "c": 2400.0, "v": 13482, "ma5": 2408.0, "ma20": 2363.75, "ma60": 2373.83}, {"d": "2026-08-18", "o": 2415.0, "h": 2415.0, "l": 2375.0, "c": 2380.0, "v": 19997, "ma5": 2405.0, "ma20": 2362.25, "ma60": 2375.92}, {"d": "2026-08-19", "o": 2340.0, "h": 2355.0, "l": 2335.0, "c": 2350.0, "v": 23619, "ma5": 2392.0, "ma20": 2359.75, "ma60": 2376.58}, {"d": "2026-08-20", "o": 2365.0, "h": 2375.0, "l": 2350.0, "c": 2375.0, "v": 16968, "ma5": 2380.0, "ma20": 2358.25, "ma60": 2378.33}, {"d": "2026-08-21", "o": 2375.0, "h": 2410.0, "l": 2365.0, "c": 2410.0, "v": 18922, "ma5": 2383.0, "ma20": 2361.25, "ma60": 2380.17}, {"d": "2026-08-24", "o": 2410.0, "h": 2410.0, "l": 2375.0, "c": 2375.0, "v": 13073, "ma5": 2378.0, "ma20": 2362.5, "ma60": 2381.5}, {"d": "2026-08-25", "o": 2355.0, "h": 2400.0, "l": 2350.0, "c": 2400.0, "v": 13538, "ma5": 2382.0, "ma20": 2368.5, "ma60": 2382.25}, {"d": "2026-08-26", "o": 2375.0, "h": 2425.0, "l": 2375.0, "c": 2415.0, "v": 19467, "ma5": 2395.0, "ma20": 2379.25, "ma60": 2383.25}, {"d": "2026-08-27", "o": 2430.0, "h": 2435.0, "l": 2410.0, "c": 2410.0, "v": 19214, "ma5": 2402.0, "ma20": 2389.5, "ma60": 2383.75}, {"d": "2026-08-28", "o": 2440.0, "h": 2445.0, "l": 2410.0, "c": 2420.0, "v": 15026, "ma5": 2404.0, "ma20": 2389.25, "ma60": 2383.67}, {"d": "2026-08-31", "o": 2395.0, "h": 2405.0, "l": 2375.0, "c": 2405.0, "v": 32793, "ma5": 2410.0, "ma20": 2391.0, "ma60": 2384.0}, {"d": "2026-09-01", "o": 2395.0, "h": 2440.0, "l": 2390.0, "c": 2440.0, "v": 31855, "ma5": 2418.0, "ma20": 2397.0, "ma60": 2385.25}, {"d": "2026-09-02", "o": 2415.0, "h": 2420.0, "l": 2385.0, "c": 2385.0, "v": 25151, "ma5": 2412.0, "ma20": 2396.0, "ma60": 2386.75}, {"d": "2026-09-03", "o": 2385.0, "h": 2400.0, "l": 2380.0, "c": 2390.0, "v": 14252, "ma5": 2408.0, "ma20": 2397.25, "ma60": 2388.17}, {"d": "2026-09-04", "o": 2415.0, "h": 2415.0, "l": 2390.0, "c": 2410.0, "v": 14102, "ma5": 2406.0, "ma20": 2399.25, "ma60": 2390.75}, {"d": "2026-09-07", "o": 2435.0, "h": 2460.0, "l": 2430.0, "c": 2460.0, "v": 26898, "ma5": 2417.0, "ma20": 2403.25, "ma60": 2394.25}, {"d": "2026-09-08", "o": 2465.0, "h": 2505.0, "l": 2460.0, "c": 2470.0, "v": 28932, "ma5": 2423.0, "ma20": 2407.0, "ma60": 2396.92}, {"d": "2026-09-09", "o": 2480.0, "h": 2490.0, "l": 2460.0, "c": 2465.0, "v": 17799, "ma5": 2439.0, "ma20": 2409.5, "ma60": 2398.42}, {"d": "2026-09-10", "o": 2445.0, "h": 2455.0, "l": 2435.0, "c": 2450.0, "v": 19836, "ma5": 2451.0, "ma20": 2410.25, "ma60": 2399.25}, {"d": "2026-09-11", "o": 2430.0, "h": 2430.0, "l": 2405.0, "c": 2410.0, "v": 21131, "ma5": 2451.0, "ma20": 2411.0, "ma60": 2399.67}, {"d": "2026-09-14", "o": 2385.0, "h": 2395.0, "l": 2380.0, "c": 2380.0, "v": 21521, "ma5": 2435.0, "ma20": 2410.0, "ma60": 2399.17}, {"d": "2026-09-15", "o": 2405.0, "h": 2405.0, "l": 2380.0, "c": 2385.0, "v": 15216, "ma5": 2418.0, "ma20": 2410.25, "ma60": 2397.08}, {"d": "2026-09-16", "o": 2375.0, "h": 2395.0, "l": 2375.0, "c": 2380.0, "v": 20919, "ma5": 2401.0, "ma20": 2411.75, "ma60": 2395.25}, {"d": "2026-09-17", "o": 2405.0, "h": 2445.0, "l": 2400.0, "c": 2425.0, "v": 18117, "ma5": 2396.0, "ma20": 2414.25, "ma60": 2395.83}, {"d": "2026-09-18", "o": 2460.0, "h": 2460.0, "l": 2435.0, "c": 2460.0, "v": 40893, "ma5": 2406.0, "ma20": 2416.75, "ma60": 2397.0}, {"d": "2026-09-21", "o": 2445.0, "h": 2485.0, "l": 2445.0, "c": 2480.0, "v": 16087, "ma5": 2426.0, "ma20": 2422.0, "ma60": 2399.33}, {"d": "2026-09-22", "o": 2505.0, "h": 2510.0, "l": 2460.0, "c": 2460.0, "v": 22010, "ma5": 2441.0, "ma20": 2425.0, "ma60": 2400.83}, {"d": "2026-09-23", "o": 2475.0, "h": 2505.0, "l": 2475.0, "c": 2500.0, "v": 22818, "ma5": 2465.0, "ma20": 2429.25, "ma60": 2402.33}, {"d": "2026-09-24", "o": 2480.0, "h": 2490.0, "l": 2470.0, "c": 2475.0, "v": 14558, "ma5": 2475.0, "ma20": 2432.5, "ma60": 2401.83}, {"d": "2026-09-29", "o": 2475.0, "h": 2495.0, "l": 2475.0, "c": 2475.0, "v": 26893, "ma5": 2478.0, "ma20": 2435.25, "ma60": 2402.0}, {"d": "2026-09-30", "o": 2495.0, "h": 2510.0, "l": 2480.0, "c": 2480.0, "v": 34282, "ma5": 2478.0, "ma20": 2439.0, "ma60": 2402.58}, {"d": "2026-10-01", "o": 2490.0, "h": 2510.0, "l": 2485.0, "c": 2510.0, "v": 20666, "ma5": 2488.0, "ma20": 2442.5, "ma60": 2403.42}, {"d": "2026-10-02", "o": 2505.0, "h": 2515.0, "l": 2495.0, "c": 2500.0, "v": 15792, "ma5": 2488.0, "ma20": 2448.25, "ma60": 2404.42}, {"d": "2026-10-05", "o": 2550.0, "h": 2580.0, "l": 2545.0, "c": 2575.0, "v": 26800, "ma5": 2508.0, "ma20": 2457.5, "ma60": 2406.25}, {"d": "2026-10-06", "o": 2575.0, "h": 2590.0, "l": 2565.0, "c": 2585.0, "v": 20802, "ma5": 2530.0, "ma20": 2466.25, "ma60": 2409.08}, {"d": "2026-10-07", "o": 2565.0, "h": 2585.0, "l": 2560.0, "c": 2585.0, "v": 16941, "ma5": 2551.0, "ma20": 2472.5, "ma60": 2411.5}, {"d": "2026-10-08", "o": 2550.0, "h": 2575.0, "l": 2550.0, "c": 2550.0, "v": 23145, "ma5": 2559.0, "ma20": 2476.5, "ma60": 2413.67}, {"d": "2026-10-12", "o": 2510.0, "h": 2550.0, "l": 2510.0, "c": 2540.0, "v": 23556, "ma5": 2567.0, "ma20": 2480.25, "ma60": 2415.33}, {"d": "2026-10-13", "o": 2500.0, "h": 2510.0, "l": 2490.0, "c": 2490.0, "v": 40796, "ma5": 2550.0, "ma20": 2482.25, "ma60": 2415.67}, {"d": "2026-10-14", "o": 2505.0, "h": 2535.0, "l": 2490.0, "c": 2490.0, "v": 28112, "ma5": 2531.0, "ma20": 2486.25, "ma60": 2419.0}, {"d": "2026-10-15", "o": 2420.0, "h": 2450.0, "l": 2420.0, "c": 2440.0, "v": 58487, "ma5": 2502.0, "ma20": 2489.25, "ma60": 2421.0}, {"d": "2026-10-16", "o": 2430.0, "h": 2445.0, "l": 2420.0, "c": 2420.0, "v": 43047, "ma5": 2476.0, "ma20": 2491.0, "ma60": 2421.17}, {"d": "2026-10-19", "o": 2395.0, "h": 2420.0, "l": 2390.0, "c": 2420.0, "v": 27695, "ma5": 2452.0, "ma20": 2493.0, "ma60": 2421.5}, {"d": "2026-10-20", "o": 2400.0, "h": 2415.0, "l": 2395.0, "c": 2405.0, "v": 22402, "ma5": 2435.0, "ma20": 2492.0, "ma60": 2421.5}, {"d": "2026-10-21", "o": 2425.0, "h": 2435.0, "l": 2400.0, "c": 2420.0, "v": 27095, "ma5": 2421.0, "ma20": 2490.0, "ma60": 2422.67}, {"d": "2026-10-22", "o": 2435.0, "h": 2435.0, "l": 2385.0, "c": 2385.0, "v": 29797, "ma5": 2410.0, "ma20": 2485.25, "ma60": 2423.25}, {"d": "2026-10-27", "o": 2380.0, "h": 2405.0, "l": 2380.0, "c": 2400.0, "v": 38173, "ma5": 2406.0, "ma20": 2482.25, "ma60": 2425.25}, {"d": "2026-10-28", "o": 2420.0, "h": 2430.0, "l": 2410.0, "c": 2425.0, "v": 21867, "ma5": 2407.0, "ma20": 2478.5, "ma60": 2429.0}, {"d": "2026-10-29", "o": 2420.0, "h": 2425.0, "l": 2390.0, "c": 2415.0, "v": 18404, "ma5": 2409.0, "ma20": 2475.5, "ma60": 2432.5}, {"d": "2026-10-30", "o": 2380.0, "h": 2380.0, "l": 2360.0, "c": 2370.0, "v": 36616, "ma5": 2399.0, "ma20": 2470.25, "ma60": 2431.58}, {"d": "2026-11-02", "o": 2310.0, "h": 2345.0, "l": 2310.0, "c": 2330.0, "v": 41165, "ma5": 2388.0, "ma20": 2462.75, "ma60": 2430.92}, {"d": "2026-11-03", "o": 2300.0, "h": 2335.0, "l": 2280.0, "c": 2295.0, "v": 46137, "ma5": 2367.0, "ma20": 2452.0, "ma60": 2430.5}, {"d": "2026-11-04", "o": 2320.0, "h": 2320.0, "l": 2235.0, "c": 2260.0, "v": 53879, "ma5": 2334.0, "ma20": 2440.0, "ma60": 2428.08}, {"d": "2026-11-05", "o": 2250.0, "h": 2285.0, "l": 2235.0, "c": 2240.0, "v": 45175, "ma5": 2299.0, "ma20": 2423.25, "ma60": 2426.0}, {"d": "2026-11-06", "o": 2020.0, "h": 2195.0, "l": 2020.0, "c": 2135.0, "v": 110715, "ma5": 2252.0, "ma20": 2400.75, "ma60": 2422.08}, {"d": "2026-11-09", "o": 2210.0, "h": 2290.0, "l": 2190.0, "c": 2235.0, "v": 45883, "ma5": 2233.0, "ma20": 2383.25, "ma60": 2419.67}, {"d": "2026-11-10", "o": 2265.0, "h": 2285.0, "l": 2230.0, "c": 2285.0, "v": 36576, "ma5": 2231.0, "ma20": 2370.0, "ma60": 2417.83}, {"d": "2026-11-11", "o": 2330.0, "h": 2395.0, "l": 2305.0, "c": 2395.0, "v": 33056, "ma5": 2258.0, "ma20": 2362.75, "ma60": 2417.5}, {"d": "2026-11-12", "o": 2385.0, "h": 2395.0, "l": 2330.0, "c": 2340.0, "v": 34359, "ma5": 2278.0, "ma20": 2355.25, "ma60": 2415.92}, {"d": "2026-11-13", "o": 2375.0, "h": 2390.0, "l": 2340.0, "c": 2350.0, "v": 30973, "ma5": 2321.0, "ma20": 2348.25, "ma60": 2415.17}, {"d": "2026-11-16", "o": 2340.0, "h": 2350.0, "l": 2215.0, "c": 2215.0, "v": 52605, "ma5": 2317.0, "ma20": 2337.0, "ma60": 2412.08}, {"d": "2026-11-17", "o": 2195.0, "h": 2270.0, "l": 2155.0, "c": 2170.0, "v": 61611, "ma5": 2294.0, "ma20": 2324.5, "ma60": 2408.58}, {"d": "2026-11-18", "o": 2200.0, "h": 2210.0, "l": 2150.0, "c": 2175.0, "v": 50794, "ma5": 2250.0, "ma20": 2312.25, "ma60": 2405.67}, {"d": "2026-11-19", "o": 2165.0, "h": 2190.0, "l": 2085.0, "c": 2100.0, "v": 56582, "ma5": 2202.0, "ma20": 2297.0, "ma60": 2401.08}, {"d": "2026-11-20", "o": 2035.0, "h": 2060.0, "l": 1970.0, "c": 2000.0, "v": 88179, "ma5": 2132.0, "ma20": 2276.0, "ma60": 2394.25}, {"d": "2026-11-23", "o": 1990.0, "h": 2050.0, "l": 1970.0, "c": 2030.0, "v": 69364, "ma5": 2095.0, "ma20": 2258.25, "ma60": 2388.5}, {"d": "2026-11-24", "o": 2230.0, "h": 2230.0, "l": 2230.0, "c": 2230.0, "v": 13213, "ma5": 2107.0, "ma20": 2249.75, "ma60": 2385.67}, {"d": "2026-11-25", "o": 2150.0, "h": 2170.0, "l": 2020.0, "c": 2150.0, "v": 84912, "ma5": 2102.0, "ma20": 2236.0, "ma60": 2381.25}, {"d": "2026-11-26", "o": 2150.0, "h": 2170.0, "l": 2120.0, "c": 2145.0, "v": 45893, "ma5": 2111.0, "ma20": 2222.5, "ma60": 2376.83}, {"d": "2026-11-27", "o": 2145.0, "h": 2180.0, "l": 2135.0, "c": 2180.0, "v": 42505, "ma5": 2147.0, "ma20": 2213.0, "ma60": 2372.83}, {"d": "2026-11-30", "o": 2225.0, "h": 2295.0, "l": 2205.0, "c": 2280.0, "v": 67300, "ma5": 2197.0, "ma20": 2210.5, "ma60": 2370.75}, {"d": "2026-12-01", "o": 2270.0, "h": 2335.0, "l": 2270.0, "c": 2280.0, "v": 40250, "ma5": 2207.0, "ma20": 2209.75, "ma60": 2368.08}, {"d": "2026-12-02", "o": 2340.0, "h": 2350.0, "l": 2280.0, "c": 2310.0, "v": 30189, "ma5": 2239.0, "ma20": 2212.25, "ma60": 2366.83}, {"d": "2026-12-03", "o": 2300.0, "h": 2330.0, "l": 2280.0, "c": 2315.0, "v": 25137, "ma5": 2273.0, "ma20": 2216.0, "ma60": 2365.58}, {"d": "2026-12-04", "o": 2330.0, "h": 2335.0, "l": 2255.0, "c": 2260.0, "v": 29038, "ma5": 2289.0, "ma20": 2222.25, "ma60": 2363.08}, {"d": "2026-12-07", "o": 2215.0, "h": 2235.0, "l": 2140.0, "c": 2140.0, "v": 34632, "ma5": 2261.0, "ma20": 2217.5, "ma60": 2357.75}, {"d": "2026-12-08", "o": 2125.0, "h": 2150.0, "l": 2105.0, "c": 2130.0, "v": 39129, "ma5": 2231.0, "ma20": 2209.75, "ma60": 2352.08}, {"d": "2026-12-09", "o": 2110.0, "h": 2135.0, "l": 2100.0, "c": 2120.0, "v": 30236, "ma5": 2193.0, "ma20": 2196.0, "ma60": 2346.33}];
+
+    let currentPeriod = "1m";
+    let showMA5 = true, showMA20 = true, showMA60 = true, showVol = true;
+
+    function filterByPeriod(data, period) {
+      if (period === "all" || !data.length) return data.slice();
+      const last = new Date(data[data.length - 1].d);
+      const days = period === "1m" ? 31 : period === "3m" ? 93 : 186;
+      const cutoff = new Date(last);
+      cutoff.setDate(cutoff.getDate() - days);
+      return data.filter(r => new Date(r.d) >= cutoff);
+    }
+
+    function updateQuote(data) {
+      if (!data.length) return;
+      const last = data[data.length - 1];
+      const prev = data.length > 1 ? data[data.length - 2] : last;
+      const chg = last.c - prev.c;
+      const pct = prev.c ? (chg / prev.c * 100) : 0;
+      const up = chg >= 0;
+      const priceEl = document.getElementById("qPrice");
+      priceEl.textContent = last.c.toLocaleString("zh-TW");
+      priceEl.className = "quote-price " + (up ? "up" : "down");
+      document.getElementById("qChange").innerHTML =
+        `<span class="${up ? "up-text" : "down-text"}">${up ? "+" : ""}${chg.toFixed(0)} (${up ? "+" : ""}${pct.toFixed(2)}%)</span>`;
+      document.getElementById("qOpen").textContent = last.o;
+      document.getElementById("qHigh").textContent = last.h;
+      document.getElementById("qLow").textContent = last.l;
+      document.getElementById("qVol").textContent = last.v.toLocaleString("zh-TW");
+      document.getElementById("qDate").textContent = last.d;
+    }
+
+    function updateStats(data) {
+      if (!data.length) {
+        document.getElementById("stats").innerHTML = "";
+        return;
+      }
+      const closes = data.map(d => d.c);
+      const vols = data.map(d => d.v);
+      const first = data[0].c;
+      const last = data[data.length - 1].c;
+      const chg = last - first;
+      const pct = first ? (chg / first * 100) : 0;
+      const high = Math.max(...data.map(d => d.h));
+      const low = Math.min(...data.map(d => d.l));
+      const avgVol = Math.round(vols.reduce((a, b) => a + b, 0) / vols.length);
+      const upDays = data.filter((d, i) => i > 0 && d.c >= data[i - 1].c).length;
+      const items = [
+        { label: "區間漲跌", value: `${chg >= 0 ? "+" : ""}${chg.toFixed(0)} (${pct >= 0 ? "+" : ""}${pct.toFixed(2)}%)`, cls: chg >= 0 ? "up-text" : "down-text" },
+        { label: "區間最高", value: high.toLocaleString("zh-TW") },
+        { label: "區間最低", value: low.toLocaleString("zh-TW") },
+        { label: "平均成交量", value: avgVol.toLocaleString("zh-TW") + " 張" },
+        { label: "交易日數", value: data.length + " 日" },
+        { label: "上漲日數", value: upDays + " 日" },
+      ];
+      document.getElementById("stats").innerHTML = items.map(it =>
+        `<div class="stat-card"><div class="label">${it.label}</div><div class="value ${it.cls || ""}">${it.value}</div></div>`
+      ).join("");
+    }
+
+    function updateTable(data) {
+      const tbody = document.getElementById("tbody");
+      const rows = data.slice().reverse();
+      document.getElementById("rowCount").textContent = `共 ${rows.length} 筆`;
+      tbody.innerHTML = rows.map((r, i) => {
+        const prev = i < rows.length - 1 ? rows[i + 1].c : r.c;
+        const chg = r.c - prev;
+        const cls = chg >= 0 ? "up-text" : "down-text";
+        return `<tr>
+          <td>${r.d}</td>
+          <td>${r.o}</td>
+          <td>${r.h}</td>
+          <td>${r.l}</td>
+          <td class="${cls}">${r.c}</td>
+          <td class="${cls}">${chg >= 0 ? "+" : ""}${chg.toFixed(0)}</td>
+          <td>${r.v.toLocaleString("zh-TW")}</td>
+          <td>${r.ma5}</td>
+          <td>${r.ma20}</td>
+          <td>${r.ma60}</td>
+        </tr>`;
+      }).join("");
+    }
+
+    function drawChart(data) {
+      const x = data.map(d => d.d);
+      const traces = [];
+
+      traces.push({
+        type: "candlestick",
+        x: x,
+        open: data.map(d => d.o),
+        high: data.map(d => d.h),
+        low: data.map(d => d.l),
+        close: data.map(d => d.c),
+        name: "K線",
+        increasing: { line: { color: "#ef4444" }, fillcolor: "#ef4444" },
+        decreasing: { line: { color: "#10b981" }, fillcolor: "#10b981" },
+        xaxis: "x",
+        yaxis: "y",
+      });
+
+      if (showMA5) {
+        traces.push({
+          type: "scatter", mode: "lines", x: x, y: data.map(d => d.ma5),
+          name: "MA5", line: { color: "#f59e0b", width: 1.5 },
+          xaxis: "x", yaxis: "y",
+        });
+      }
+      if (showMA20) {
+        traces.push({
+          type: "scatter", mode: "lines", x: x, y: data.map(d => d.ma20),
+          name: "MA20", line: { color: "#38bdf8", width: 1.5 },
+          xaxis: "x", yaxis: "y",
+        });
+      }
+      if (showMA60) {
+        traces.push({
+          type: "scatter", mode: "lines", x: x, y: data.map(d => d.ma60),
+          name: "MA60", line: { color: "#a78bfa", width: 1.5 },
+          xaxis: "x", yaxis: "y",
+        });
+      }
+      if (showVol) {
+        const colors = data.map(d => d.c >= d.o ? "rgba(239,68,68,0.55)" : "rgba(16,185,129,0.55)");
+        traces.push({
+          type: "bar", x: x, y: data.map(d => d.v),
+          name: "成交量", marker: { color: colors },
+          xaxis: "x", yaxis: "y2",
+        });
+      }
+
+      const layout = {
+        paper_bgcolor: "#0f1419",
+        plot_bgcolor: "#0f1419",
+        font: { color: "#e7ecf3", family: "Segoe UI, Noto Sans TC, sans-serif" },
+        margin: { l: 55, r: 30, t: 30, b: 40 },
+        showlegend: true,
+        legend: { orientation: "h", y: 1.08, x: 1, xanchor: "right", bgcolor: "rgba(0,0,0,0)" },
+        xaxis: {
+          rangeslider: { visible: false },
+          gridcolor: "#2d3a4f",
+          zerolinecolor: "#2d3a4f",
+          type: "date",
+        },
+        yaxis: {
+          title: "價格 (元)",
+          gridcolor: "#2d3a4f",
+          domain: showVol ? [0.32, 1] : [0, 1],
+          fixedrange: false,
+        },
+        yaxis2: {
+          title: "成交量 (張)",
+          gridcolor: "#2d3a4f",
+          domain: [0, 0.28],
+          fixedrange: false,
+        },
+        hovermode: "x unified",
+        dragmode: "zoom",
+      };
+
+      const config = {
+        responsive: true,
+        displayModeBar: true,
+        scrollZoom: true,
+        modeBarButtonsToRemove: ["lasso2d", "select2d"],
+        locale: "zh-TW",
+      };
+
+      Plotly.react("chart", traces, layout, config);
+    }
+
+    function refresh() {
+      const data = filterByPeriod(RAW, currentPeriod);
+      updateQuote(RAW); // 最新報價固定用全資料最後一筆
+      updateStats(data);
+      updateTable(data);
+      drawChart(data);
+    }
+
+    // 事件綁定
+    document.getElementById("periodGroup").addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-period]");
+      if (!btn) return;
+      document.querySelectorAll("#periodGroup button").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      currentPeriod = btn.dataset.period;
+      refresh();
+    });
+
+    document.getElementById("chkMA5").addEventListener("change", e => { showMA5 = e.target.checked; refresh(); });
+    document.getElementById("chkMA20").addEventListener("change", e => { showMA20 = e.target.checked; refresh(); });
+    document.getElementById("chkMA60").addEventListener("change", e => { showMA60 = e.target.checked; refresh(); });
+    document.getElementById("chkVol").addEventListener("change", e => { showVol = e.target.checked; refresh(); });
+
+    // 啟動
+    refresh();
+  </script>
+</body>
+</html>
